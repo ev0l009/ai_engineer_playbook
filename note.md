@@ -1,4 +1,14 @@
-Your current project structure places storage_interface.py inside file_manager/, even though the Business Logic Layer depends on that abstraction.
+# Research:
 
-That's workable, but architecturally, the interface could eventually live in a separate abstractions or ports package. I've retained your existing structure rather than introducing an unnecessary directory.
-abstract persistence contract
+- Abstract persistence contract
+- Monoliths
+- Micro services
+- User Authentication
+- DB Design
+- Entity relationships
+- Dev-ops
+- Containerization (Docker)
+- GitHub actions (to automate deployment)
+- AWS (Amazon Web Services) - EC2 (Elastic Cloud Computing Services)
+- Scaling (Load balancers)
+- Get familiar with interview questions

@@ -1,9 +1,3 @@
-I've kept your original explanations, examples, exercises, and technical depth intact, but added more visual structure, colour through emojis, clearer section markers, and a more engaging learning flow.
-
-I also made the headings and important concepts easier to scan without turning the lesson into an emoji overload. 🐍
-
-Writing
-
 # 🐍 Python Lesson 01: The `@property` Decorator
 
 **📚 Topic:** Python Properties\
@@ -978,5 +972,3 @@ The objective is to understand **when and why properties belong in a class**, no
 **Master the concept, understand the design, and then write the code.** 🚀
 
 ---
-
-🐍 Python Learning Series | Lesson 01 | Object-Oriented Programming

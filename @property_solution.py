@@ -1,21 +1,10 @@
 """❓ Question 1
-What is the primary purpose of @property?
 B. To make a method accessible using attribute syntax."""
 
 """❓ Question 2
-What happens when we access a property?
-
-class Example:
-    @property
-    def value(self):
-        return 100
-obj = Example()
-print(obj.value)
 C. Python executes the getter and returns 100."""
 
 """❓ Question 3
-What is the purpose of @price.setter?
-
 B. To control assignments to the property."""
 
 """❓ Question 4
@@ -26,20 +15,6 @@ The _price naming is a convention that tells developers that the price attribute
 Correction: Using _price avoids infinite recursion because the property name (price) and the backing attribute (_price) are distinct. Inside @property def price, reading self.price would invoke the getter again, and inside @price.setter, assigning self.price = value would invoke the setter again—both leading to a RecursionError. Storing the underlying data in self._price follows the convention for internal attributes and gives the getter and setter a separate target to read from and write to (including when __init__ assigns to self.price after defining a setter)."""
 
 '''❓ Question 5
-Consider:
-class Employee:
-    def __init__(self, salary):
-        self._salary = salary
-
-    @property
-    def salary(self):
-        return self._salary * 12
-What will this print?
-
-employee = Employee(5000)
-
-print(employee.salary)
-
 60000'''
 
 
@@ -70,24 +45,8 @@ ID generation (e.g., generate_ticket_id()): creates a new value/state on each ca
 Parameterized or heavy ledger calculation (e.g., balance_as_of(date)): takes arguments or runs a noticeable computation over transaction history.
 '''
 
-
-
-
-
 '''Debugging labs
 🔬 Lab 1: Infinite recursion
-class BankAccount:
-    def __init__(self, balance):
-        self.balance = balance
-
-    @property
-    def balance(self):
-        return self.balance
-Tasks:
-🔍 Identify the problem.
-🧠 Explain why it happens.
-🛠️ Provide a corrected implementation.
-
 Problem => Infinite recursion
 Why => During initalization, self.balance triggers balance.getter which returns again self.balance thus triggering a RecursionError.
 Fix => Store 'balance' in a backing variable 'self._balance' and return the backing attribute from the property.
@@ -105,27 +64,6 @@ Reading account.balance calls the balance getter once and returns self._balance 
 
 
 🔬 Lab 2: Broken setter
-class Product:
-    def __init__(self, price):
-        self._price = price
-
-    @property
-    def price(self):
-        return self._price
-
-    @price.setter
-    def price(self, value):
-        if value <= 0:
-            raise ValueError("Invalid price.")
-
-        self.price = value
-
-Tasks:
-What happens when we execute product.price = 100?
-An infinite recursion.
-Why does it happen?
-Executing product.price = 100 calls the getter which triggers the setter. While 100 checks fine, self.price = value once again calls the getter and this becomes an infinite recursion.
-Correct the implementation.
 class Product:
     def __init__(self, price):
         self.price = price
@@ -146,19 +84,6 @@ Executing product.price = 100 invokes @price.setter directly, validates value > 
 
 
 🔬 Lab 3: Missing validation
-class BankAccount:
-    def __init__(self, balance):
-        self._balance = balance
-
-    @property
-    def balance(self):
-        return self._balance
-
-    @balance.setter
-    def balance(self, value):
-        self._balance = value
-Tasks:
-
 What is missing?
 Checks for balance validity
 What happens if someone assigns -500?
@@ -172,18 +97,7 @@ if value < 0:
 
 
 '''Independent exercises
-These exercises require you to write your own implementations.
-🟢 Exercise 1: Rectangle
-Create a Rectangle class with:
-width
-height
-A read-only area property.
-A read-only perimeter property.
-Expected usage:
-rectangle = Rectangle(10, 5)
-print(rectangle.area)       # 50
-print(rectangle.perimeter)  # 30
-⭐ Bonus: Prevent negative or zero dimensions.'''
+🟢 Exercise 1: Rectangle'''
 class Rectangle:
     def __init__(self, width, height) -> None:
         self.width = width
@@ -219,14 +133,7 @@ class Rectangle:
 
 
 
-'''🟡 Exercise 2: Bank account
-Create a BankAccount class with:
-
-An initial balance.
-A balance property.
-A setter that prevents negative balances.
-An is_overdrawn property that returns whether the balance is negative.
-💡 Consider whether your requirements make the is_overdrawn property useful alongside your validation rules.'''
+'''🟡 Exercise 2: Bank account'''
 class BankAccount:
     def __init__(self, initial_balance: float = 0.0) -> None:
         self.balance = initial_balance
@@ -250,19 +157,7 @@ print(account.is_overdrawn)
 
 
 
-'''🟠 Exercise 3: Employee
-Create an Employee class with:
-A first_name attribute.
-A last_name attribute.
-A read-only full_name property.
-A monthly_salary attribute.
-An annual_salary property.
-Expected usage:
-employee = Employee("John", "Doe", 5000)
-
-print(employee.full_name)     # John Doe
-print(employee.annual_salary) # 60000
-'''
+'''🟠 Exercise 3: Employee'''
 class Employee:
     def __init__(self, first_name, last_name, monthly_salary) -> None:
         self.first_name = first_name
@@ -280,18 +175,7 @@ class Employee:
 
 
 
-'''🔴 Exercise 4: Account validation
-Create an Account class with:
-account_number
-account_name
-balance
-Requirements:
-Account numbers must contain exactly 10 digits.
-Account names cannot be empty.
-Balances cannot be negative.
-Account number should be read-only after initialization.
-Account name and balance should support controlled modification.
-🏆 This exercise brings together most of the concepts covered in this lesson.'''
+'''🔴 Exercise 4: Account validation'''
 class Account:
     def __init__(
         self, 
@@ -331,3 +215,50 @@ class Account:
         if value < 0:
             raise ValueError("Account balance cannot be negative")
         self._balance = value
+
+
+
+'''Challenge 2: Identify and Correct the Bugs
+- class args name and salary are stored in backing attributes instead of going validation in name.setter and salary.setters respectively
+- RecursionError at name.getter
+- name.setter lacks invariant enforcement
+- salary.setter runs checks on salary.getter instead of value
+- RecursionError at salary.setter
+- return self.name in name.setter runs name.setter again, thus a recursive loop
+- self.salary = value in salary.setter runs salary.setter again, so a recursive loop
+- annual_salary.getter is using the unvalidated value returned from salary.setter
+'''
+
+class Employee:
+    def __init__(self, name: str, salary: float) -> None:
+        self.name = name
+        self.salary = salary
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, value: str) -> None:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Name cannot be empty.")
+        self._name = value.strip()
+
+    @property
+    def salary(self) -> float:
+        return self._salary
+
+    @salary.setter
+    def salary(self, value: float) -> None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            raise ValueError("Salary cannot be negative.")
+        self._salary = value
+
+    @property
+    def annual_salary(self) -> float:
+        return self.salary * 12
+    
+
+'''because its value can be computed
+
+Why annual_salary needs no backing attribute: It is a derived/computed value calculated on demand from self.salary * 12. Storing it separately would duplicate state and risk going out of sync whenever salary changes.'''

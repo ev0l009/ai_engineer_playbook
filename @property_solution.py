@@ -262,3 +262,23 @@ class Employee:
 '''because its value can be computed
 
 Why annual_salary needs no backing attribute: It is a derived/computed value calculated on demand from self.salary * 12. Storing it separately would duplicate state and risk going out of sync whenever salary changes.'''
+
+
+'''Challenge 3: Design Decisions
+A. property => full name can be computed and derived from first and last name
+B. method => more complex operation, requires many arguments
+C. property => property to enforce invariant
+D. method => more complex operation#
+E. property => age can be computed and derived from date of birth
+F. method => requires calling an API, more complex operation
+
+Correction
+A (full_name): Property — computed dynamically from first_name and last_name with no arguments or side effects.
+B (transfer): Method — mutates state across accounts, takes arguments (recipient and amount), and performs an action rather than reading a value.
+C (selling_price): Property with setter — exposes a managed attribute while @selling_price.setter enforces the non-negative invariant on initialization and updates.
+D (generate_pdf_receipt): Method — generates an external artifact/file (a side effect) and may accept formatting or output options.
+E (age): Property — derived dynamically from date_of_birth and the current date without requiring arguments or mutating state.
+F (get_transaction_history): Method — triggers network I/O to an external API, which can be slow or fail and shouldn't be disguised as simple attribute access.'''
+
+
+

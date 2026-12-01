@@ -281,4 +281,55 @@ E (age): Property — derived dynamically from date_of_birth and the current dat
 F (get_transaction_history): Method — triggers network I/O to an external API, which can be slow or fail and shouldn't be disguised as simple attribute access.'''
 
 
+'''Challenge 4: Build a Validated Account Model'''
+class Account:
+    VALID_ACCOUNT_TYPES = ("savings", "current", "business")
 
+    def __init__(self, account_id, account_name, balance, account_type):
+        if account_id is None or (isinstance(account_id, str) and not account_id.strip()):
+            raise ValueError("Account ID is required.")
+        self._account_id = account_id
+
+        self.account_name = account_name
+        self.balance = balance
+        self.account_type = account_type
+
+    @property
+    def account_id(self):
+        return self._account_id
+
+    @property
+    def account_name(self):
+        return self._account_name
+
+    @account_name.setter
+    def account_name(self, value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Account name must be a non-empty string.")
+        self._account_name = value.strip()
+
+    @property
+    def balance(self):
+        return self._balance
+
+    @balance.setter
+    def balance(self, value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError("Balance must be a number.")
+        if value < 0:
+            raise ValueError("Account balance cannot be less than zero.")
+        self._balance = value
+
+    @property
+    def account_type(self):
+        return self._account_type
+
+    @account_type.setter
+    def account_type(self, value):
+        if value not in self.VALID_ACCOUNT_TYPES:
+            raise ValueError("Invalid account type.")
+        self._account_type = value
+
+    @property
+    def is_funded(self):
+        return self.balance > 0

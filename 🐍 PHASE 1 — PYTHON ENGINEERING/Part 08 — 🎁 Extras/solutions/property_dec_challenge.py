@@ -113,3 +113,39 @@ class Account:
     @property
     def is_funded(self):
         return self.balance > 0
+
+
+'''Challenge 5
+Strengths => items is not exposed
+          => it's value is internally assigned
+
+2. Weaknesses => No checks on items added to cart
+
+3. Yes. Though it's value is internally assigned and can change internally, without a setter, it cannot be assinged to directly
+
+4. total and item_count should be properties because their values are derived/computed from items
+
+5. No. Adding a setter for total would complicate the logic as it would require updating the backing attribute _total
+
+6. Add check for validity of item added to the cart
+
+Correction
+Two design strengths:
+
+total and item_count are read-only properties derived on demand from self._items, avoiding stale cached state and preventing direct overwrites.
+
+add_item provides a clear entry point for adding items to the cart rather than forcing callers to manipulate internal attributes directly.
+
+Two potential design weaknesses:
+
+add_item performs no validation on item (for example, checking that it is a mapping with a non-negative numeric "price"), which can cause KeyError, TypeError, or negative totals.
+
+Returning self._items directly exposes the mutable underlying list, allowing callers to modify cart contents in place (cart.items.append(...) or cart.items.clear()) and bypass any checks in add_item.
+
+Is items genuinely read-only? Only at the attribute-reassignment level (cart.items = ... raises AttributeError because there is no setter). The contents of the returned list are still mutable unless you return a copy such as list(self._items).
+
+Properties vs. methods for total and item_count: Keep both as @property—each takes no arguments, has no side effects, and computes a lightweight summary value from current cart state.
+
+Setter for total? No—total is derived from the items in the cart, so a setter would introduce conflicting/duplicated state and awkward rules about how setting a total alters individual items.
+
+Simple improvements: Validate item in add_item (ensure item is a dict/mapping with a numeric "price" that is not negative) and return list(self._items) from items.'''

@@ -7,7 +7,8 @@ C. Python executes the getter and returns 100."""
 """❓ Question 3
 B. To control assignments to the property."""
 
-"""❓ Question 4The _price naming is a convention that tells developers that the price attribute is internally accessed and should not be exposed. Since property getter usually uses 'price', calling self.price would trigger the getter and cause an infinite loop. The same goes for the setter. Hence, during initialization, a price attempts to get assigned to the price getter, this then triggers the price.setter which assigns the value to _price if validation or normalization checks and then gets returned by the price.getter.
+"""❓ Question 4
+The _price naming is a convention that tells developers that the price attribute is internally accessed and should not be exposed. Since property getter usually uses 'price', calling self.price would trigger the getter and cause an infinite loop. The same goes for the setter. Hence, during initialization, a price attempts to get assigned to the price getter, this then triggers the price.setter which assigns the value to _price if validation or normalization checks and then gets returned by the price.getter.
 
 Correction: Using _price avoids infinite recursion because the property name (price) and the backing attribute (_price) are distinct. Inside @property def price, reading self.price would invoke the getter again, and inside @price.setter, assigning self.price = value would invoke the setter again—both leading to a RecursionError. Storing the underlying data in self._price follows the convention for internal attributes and gives the getter and setter a separate target to read from and write to (including when __init__ assigns to self.price after defining a setter)."""
 

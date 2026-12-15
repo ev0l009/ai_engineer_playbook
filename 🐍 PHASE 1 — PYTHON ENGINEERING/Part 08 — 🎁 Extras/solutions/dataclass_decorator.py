@@ -1,48 +1,22 @@
 # 🧠 9. Comprehension test solutions
 
 ❓ Question 1
-What is the primary purpose of @property?
 B. To make a method accessible using attribute syntax.
 
 ❓ Question 2
-What happens when we access a property?
-python
-class Example:
-    @property
-    def value(self):
-        return 100
-
-obj = Example()
-print(obj.value)
 C. Python executes the getter and returns 100.
 
 ❓ Question 3
-What is the purpose of @price.setter?
 B. To control assignments to the property.
 
 ❓ Question 4
-Why is `_price` commonly used instead of `price` inside a property’s getter and setter?
 Mainly to prevent an infinite recursion error. Usually, `obj.price` should be the property while the backing attribute `obj._price` holds the value. So calling `obj.price` again in the `price.setter` or `price.getter` will cause a `RecursionError`. Also, it's standard convention for `obj._attribute` to hold values with properties being assessed through `obj.attribute`.
+NOTE: `_price` does not technically prevent recursion by itself. It's the decision to access `_price` inside the getter and setter instead of `price` that prevents recursion.
 
 ❓ Question 5
-Consider:
-python
-class Employee:
-    def __init__(self, salary):
-        self._salary = salary
-
-    @property
-    def salary(self):
-        return self._salary * 12
-What will this print?
-python
-employee = Employee(5000)
-print(employee.salary)
-
 60000
 
 ❓ Question 6
-Is a property necessarily read-only?
 No, a property provides controlled access and modification but it's value can still change either when a setter is provided or the an attribute from which the property is derived changes. Consider for example;
 class Person:
     def __init__(self, first_name, last_name):
@@ -66,14 +40,16 @@ person.full_name = "Jane Doe"   # AttributeError as there is no setter, so the p
 person._last_name = "Susan"     # atribute from which full_name is derived changes
 print(person.full_name)         # "Jon Susan" is the new value
 
+- A property without a setter cannot be directly assigned to.
+- A property can still return different values when its underlying attributes change.
+NOTE: A property is read-only through that property interface, not necessarily immutable.
 
 ❓ Question 7
-When would you choose a regular method over a property?
-A regular method is preferable to a property when;
-- many arguments are involved
-- artifacts are produced
-- calls are made to APIs
-- multi-step processing is involved
+Prefer a regular method when:
+- Multiple arguments are required.
+- The operation performs a significant action or has side effects.
+- The operation involves expensive computation or external API calls.
+- The operation requires explicit execution rather than appearing to be simple attribute access.
 
 For example;
 - annual salary derived from salary attribute ---> property
@@ -82,3 +58,5 @@ For example;
 - sending/reading emails ---> regular method
 - reading pdfs ---> regular method
 - validating transaction history ---> regular method
+
+One nuance: expensive computation alone doesn't automatically rule out a property, but it is a good reason to consider a method.

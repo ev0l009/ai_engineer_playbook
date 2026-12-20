@@ -1,0 +1,549 @@
+# PART 1 — COMPREHENSION AND EXECUTION TRACING
+
+## Challenge 1: Understand the Execution Flow
+
+### Answers and Explanations
+
+**Q1. Which methods are generated automatically by the dataclass?**
+
+- `__init__()`
+- `__eq__()`
+- `__repr__()`
+
+**Q2. When does `__post_init__()` execute?**
+
+`__post_init__()` executes immediately after the generated `__init__()` method.
+
+**Q3. Why is the given `__post_init__()` implementation redundant?**
+
+The implementation is redundant because the generated `__init__()` already assigns the field values to their respective object attributes.
+
+`__post_init__()` should generally handle validation, normalization, or additional initialization logic rather than repeat assignments that have already been performed.
+
+Therefore, the implementation does nothing relevant.
+
+**Q4. What is the expected output?**
+
+```text
+4500
+```
+
+**Q5. What is the expected output?**
+
+```text
+7500
+```
+
+**Q6. Should the calculated attribute be a dataclass field?**
+
+No. It is a derived or computed property because its returned value can be calculated from the object's existing state.
+
+**Q7. Why should the calculated attribute be implemented as a property rather than a dataclass field?**
+
+Because its returned value can be derived from the object's existing state (price and quantity).
+
+Making it an independent dataclass field would require maintaining two separate states. This could introduce stale values, inconsistencies, and unnecessary complexity.
+
+A property ensures that the calculated value always reflects the current state of the object.
+
+---
+
+## Challenge 2: Property Dispatch and Initialization
+
+### Answers and Explanations
+
+**Q1. Is the implementation valid Python?**
+
+Yes. The implementation is valid Python.
+
+However, it is unconventional because it combines dataclass field declarations with a property using the same name.
+
+**Q2. What happens when Python processes the class definition?**
+
+Python processes `balance: float` as a dataclass field declaration.
+
+The subsequent `@property` definition replaces the class attribute `balance` with a property descriptor.
+
+The dataclass still discovers the annotated field, while the property controls attribute access and assignment.
+
+**Q3. Does the generated initializer invoke the property setter?**
+
+Yes.
+
+The generated initializer effectively performs:
+
+```python
+self.balance = balance
+```
+
+This assignment invokes the property's setter rather than directly assigning an instance attribute.
+
+**Q4. What happens when `Account(500)` is instantiated?**
+
+The object is instantiated successfully.
+
+Execution flow:
+
+1. The generated initializer assigns `500` to `self.balance`.
+2. The property setter is triggered.
+3. The validation `500 < 0` evaluates to `False`.
+4. The value is stored in `self._balance`.
+
+**Q5. What happens when `Account(-500)` is instantiated?**
+
+It raises the following exception:
+
+```python
+ValueError: Negative balance
+```
+
+The setter is triggered during initialization, detects that the value is negative, and raises the exception.
+
+**Q6. What is the purpose of the property setter?**
+
+The property setter enforces the non-negative balance invariant during initialization and subsequent assignments.
+
+It ensures that invalid values cannot be assigned through the `balance` property.
+
+**Q7. Why is this pattern more complicated than a conventional dataclass?**
+
+This pattern introduces additional complexity because of the interaction between dataclass field processing and property descriptors.
+
+- The property replaces the original class attribute with the same name.
+- Dataclasses still discover the annotated field.
+- The generated initializer interacts with the property setter.
+- Property objects can introduce unexpected behaviour during default-value handling.
+- Additional care is needed when combining properties with frozen dataclasses.
+
+A conventional dataclass is simpler, but validation requires additional implementation, such as `__post_init__()` or custom assignment logic.
+
+### Additional Observation: Redundant `__post_init__()`
+
+The following implementation is redundant:
+
+```python
+def __post_init__(self):
+    self.balance = self.balance
+```
+
+The generated initializer has already assigned `balance` through the property setter.
+
+Reassigning it in `__post_init__()` simply triggers the setter a second time.
+
+---
+
+# PART 2 — DEBUGGING AND CODE REVIEW
+
+## Challenge 3: Find All the Bugs
+
+### 1. Implementation Problems
+
+The original implementation contains the following problems:
+
+- Shared mutable default for `bonuses`.
+- Infinite recursion in the `name` getter.
+- `salary` can be changed to an invalid negative value after initialization.
+- Missing input validation in the `name` setter.
+- The original `name` setter can raise an unintended `AttributeError` when given a non-string value.
+
+### 2. Why Each Problem Occurs
+
+**Problem 1: Shared Mutable Default**
+
+```python
+bonuses = []
+```
+
+Mutable defaults are shared in ordinary Python class definitions.
+
+Modern dataclasses reject this unhashable default during class creation.
+
+Correction:
+
+```python
+bonuses: list = field(default_factory=list)
+```
+
+**Problem 2: Infinite Recursion**
+
+```python
+return self.name.strip()
+```
+
+The getter calls itself repeatedly because it attempts to access `self.name` from within the `name` property.
+
+This eventually causes:
+
+```python
+RecursionError
+```
+
+**Problem 3: Missing Salary Validation**
+
+Nothing prevents negative salary assignments after initialization.
+
+**Problem 4: Missing Name Validation**
+
+Empty strings, whitespace-only strings, and non-string inputs are not handled properly.
+
+### 3. Runtime Errors, Design Weaknesses, and Dataclass-Specific Issues
+
+These problems can be classified into three categories.
+
+**Runtime Errors**
+
+Errors occurring during execution, such as:
+
+- `RecursionError`
+- `AttributeError`
+- `TypeError`
+
+**Design Weaknesses**
+
+Problems affecting:
+
+- Maintainability.
+- Consistency.
+- Validation.
+- Overall code quality.
+
+**Dataclass-Specific Issues**
+
+Problems arising from dataclass behaviour, including:
+
+- Generated initializers.
+- Field discovery.
+- Mutable defaults.
+
+A dataclass-specific issue can also produce a class-definition or runtime error.
+
+### 4. Corrected Implementation
+
+```python
+from dataclasses import dataclass, field
+import math
+
+
+@dataclass
+class Employee:
+    name: str
+    salary: float
+    department: str = "General"
+    bonuses: list = field(default_factory=list)
+
+    def __setattr__(self, key, value):
+        if key == "name":
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("Name must be a non-empty string.")
+
+            value = value.strip()
+
+        elif key == "salary":
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+            ):
+                raise ValueError(
+                    "Salary must be a finite non-negative number."
+                )
+
+        object.__setattr__(self, key, value)
+
+    @property
+    def annual_salary(self):
+        return self.salary * 12
+
+    @property
+    def total_compensation(self):
+        return self.annual_salary + sum(self.bonuses)
+```
+
+### 5. How Can Shared Bonuses Lists Be Prevented?
+
+Using:
+
+```python
+bonuses: list = field(default_factory=list)
+```
+
+ensures every employee receives an independent list.
+
+Example:
+
+```python
+employee1 = Employee("John", 5000)
+employee2 = Employee("Mary", 6000)
+
+employee1.bonuses.append(1000)
+
+print(employee1.bonuses)  # [1000]
+print(employee2.bonuses)  # []
+```
+
+Each employee has a separate bonuses list.
+
+### 6. How Can Invalid Salary Assignments Be Prevented?
+
+The custom `__setattr__()` validates salary both during initialization and whenever it is subsequently reassigned.
+
+Example:
+
+```python
+employee = Employee("John", 5000)
+
+employee.salary = -1000
+# ValueError
+```
+
+Using `object.__setattr__()` performs the actual assignment without recursively invoking the custom assignment handler.
+
+### 7. Should `total_compensation` Be a Property or Method?
+
+A property is appropriate because `total_compensation` represents a derived attribute calculated from existing employee data.
+
+Usage:
+
+```python
+employee.total_compensation
+```
+
+A method would be more appropriate if calculating compensation involved complex operations, external data retrieval, or significant computation.
+
+### Key Lessons
+
+1. Use `default_factory` for mutable dataclass defaults.
+2. Understand how properties interact with dataclass field discovery.
+3. `__post_init__()` validates initialization, not subsequent assignments.
+4. Use controlled assignment when an attribute must maintain an invariant throughout an object's lifetime.
+
+---
+
+## Challenge 4: Frozen Dataclass Investigation
+
+### 1. Mental Execution
+
+**Statement 1: Object Initialization**
+
+```python
+user = User("john")
+```
+
+Expected result: Successful execution.
+
+The object is instantiated successfully. The username is initialized to `"john"`.
+
+**Statement 2: Attribute Reassignment**
+
+```python
+user.username = "jane"
+```
+
+Expected result: `FrozenInstanceError`.
+
+A frozen dataclass prevents reassignment of instance attributes after initialization.
+
+**Statement 3: Modifying a Mutable Attribute**
+
+```python
+user.roles.append("admin")
+```
+
+Expected result: Successful execution, assuming `roles` is a list.
+
+Although the dataclass is frozen, the `roles` attribute references a mutable list.
+
+`frozen=True` prevents attribute reassignment, not mutation of objects referenced by attributes.
+
+**Statement 4: Reassigning the Attribute**
+
+```python
+user.roles = ["editor"]
+```
+
+Expected result: `FrozenInstanceError`.
+
+Reassigning an attribute is prohibited by the frozen dataclass restriction.
+
+### 2. Corrected Implementation
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class User:
+    username: str
+    roles: tuple[str, ...] = field(default_factory=tuple)
+
+    def __post_init__(self):
+        if not isinstance(self.username, str) or not self.username.strip():
+            raise ValueError("Username must be a non-empty string.")
+
+        object.__setattr__(
+            self, "username", self.username.strip()
+        )
+
+        if not isinstance(self.roles, tuple):
+            raise ValueError("Roles must be a tuple.")
+
+        normalized_roles = []
+
+        for role in self.roles:
+            if not isinstance(role, str) or not role.strip():
+                raise ValueError("Role must be a non-empty string.")
+
+            normalized_roles.append(role.strip().lower())
+
+        object.__setattr__(
+            self, "roles", tuple(normalized_roles)
+        )
+```
+
+### 3. Why Does This Implementation Work?
+
+- `frozen=True`: Prevents reassignment of instance attributes after initialization.
+- `tuple`: Prevents modification of the `roles` collection through list operations or item assignment.
+- `default_factory=tuple`: Provides an independent default immutable collection for every instance.
+- `__post_init__()`: Performs validation and normalization after initialization.
+- `object.__setattr__()`: Allows controlled assignment during initialization despite the frozen restriction.
+
+### 4. Expected Behaviour
+
+```python
+user = User("jane", ("admin", "user"))
+
+user.username = "john"       # FrozenInstanceError
+user.roles = ("editor",)     # FrozenInstanceError
+user.roles.append("admin")   # AttributeError
+user.roles[0] = "editor"     # TypeError
+```
+
+### 5. Why Is a Tuple the Appropriate Data Structure?
+
+A tuple is appropriate because the `roles` collection must not be modified after initialization.
+
+Unlike lists, tuples do not support adding, removing, or replacing elements.
+
+Important distinction: Tuples can contain mutable objects, but here the elements are strings, which are themselves immutable.
+
+### Key Lessons
+
+1. `frozen=True` prevents attribute reassignment.
+2. Immutable data structures prevent modification of attribute contents.
+3. `default_factory` provides independent default collections.
+4. `object.__setattr__()` permits controlled initialization of frozen attributes.
+5. Always ensure your declared data structure matches the object you actually assign to it.
+
+---
+
+# PART 3 — DESIGN AND ARCHITECTURE
+
+## Challenge 5: Dataclass or Regular Class?
+
+### 1. Transaction Record That Should Never Change After Creation
+
+**Recommended Approach: Frozen dataclass.**
+
+A frozen dataclass is appropriate because transaction records should remain unchanged after creation.
+
+It also reduces boilerplate code while providing attribute reassignment protection.
+
+**Alternative Rejected:** Mutable dataclass or regular class, because they allow attributes to be reassigned after initialization.
+
+### 2. Shopping Cart Whose Items Change Frequently
+
+**Recommended Approach: Mutable dataclass.**
+
+A shopping cart requires frequent state changes, such as adding, removing, and updating items.
+
+A mutable dataclass reduces boilerplate while allowing these operations.
+
+Properties can expose calculated attributes such as total cost and item count.
+
+**Alternative Rejected:** Frozen dataclass, because it prevents ordinary state modifications.
+
+### 3. Product Whose Price Requires Validation Whenever Modified
+
+**Recommended Approach: Dataclass with properties and setters.**
+
+A property setter can enforce price validation during initialization and subsequent assignments.
+
+**Alternative Rejected:** Dataclass with only `__post_init__()`, because it validates values during initialization but does not automatically protect subsequent assignments.
+
+### 4. Service Responsible for Sending Emails
+
+**Recommended Approach: Regular class.**
+
+An email service primarily performs operations rather than representing structured data.
+
+A regular class is suitable for implementing its behaviour, dependencies, and methods.
+
+**Alternative Rejected:** Dataclass, because automatic field-based initialization and representation are not particularly useful for an object whose primary responsibility is performing actions.
+
+### 5. Customer Record Containing Mostly Structured Information
+
+**Recommended Approach: Mutable dataclass with `__post_init__()` where validation is required.**
+
+A customer record primarily represents structured information.
+
+A mutable dataclass provides convenient initialization and representation while allowing customer information to be updated.
+
+**Alternative Rejected:** Regular class, because it introduces unnecessary boilerplate for a primarily data-oriented object.
+
+A frozen dataclass would also be appropriate if the customer record must remain immutable.
+
+### 6. Calculated Account Balance Derived from Transaction Records
+
+**Recommended Approach: Dataclass with a calculated property.**
+
+The balance can be derived from the underlying transaction records without maintaining a separate balance value.
+
+Implementation:
+
+```python
+@property
+def balance(self):
+    return sum(transaction.amount for transaction in self.transactions)
+```
+
+**Alternative Rejected:** Storing the balance independently, because it could become inconsistent with the underlying transaction records.
+
+### 7. API Response Object Containing Structured Data
+
+**Recommended Approach: Dataclass with `__post_init__()` where validation or normalization is necessary.**
+
+A dataclass is suitable because API responses primarily contain structured information.
+
+`__post_init__()` can validate and normalize incoming values.
+
+A frozen dataclass can be used when the response should remain immutable.
+
+**Alternative Rejected:** Regular class, because it introduces unnecessary implementation overhead for straightforward structured data.
+
+### Key Architectural Lessons
+
+1. Dataclasses aren't exclusively for immutable data. Mutable dataclasses are perfectly legitimate and often preferable.
+2. Properties aren't exclusive to dataclasses. Regular classes support properties, getters, and setters too.
+3. `__post_init__()` validates initialization. It does not automatically validate subsequent attribute assignments.
+4. Frozen dataclasses provide shallow immutability. Mutable objects stored inside them can still be modified.
+5. Don't overengineer data models. Not every field needs a property, and not every dataclass needs `__post_init__()`.
+6. Separate data from behaviour. Dataclasses are particularly useful for structured data, while regular classes are often preferable for objects whose primary responsibility is performing operations.
+
+> **Golden Rule:** Choose the simplest implementation that satisfies the requirements.
+
+---
+
+# PART 4 — PRACTICAL BUILD
+
+## Challenge 6: Build a Financial Account Model
+
+**Status:** Answers pending.
+
+The exercise solution and expected answers have not yet been provided.
+
+---
+
+*END OF ANSWER SHEET*
+```

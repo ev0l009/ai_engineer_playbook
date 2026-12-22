@@ -539,9 +539,426 @@ A frozen dataclass can be used when the response should remain immutable.
 
 ## Challenge 6: Build a Financial Account Model
 
-**Status:** Answers pending.
+```python
+from dataclasses import dataclass, field
+from typing import ClassVar
+from enum import Enum
+import math
 
-The exercise solution and expected answers have not yet been provided.
+
+class TransactionTypes(Enum):
+    DEPOSIT = "deposit"
+    WITHDRAWAL = "withdrawal"
+
+
+@dataclass(frozen=True)
+class Transaction:
+    amount: int | float
+    transaction_type: TransactionTypes
+    description: str
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.amount, bool)
+            or not isinstance(self.amount, (int, float))
+            or not math.isfinite(self.amount)
+            or self.amount <= 0
+        ):
+            raise ValueError(
+                "Amount must be a finite positive number."
+            )
+
+        if not isinstance(self.transaction_type, TransactionTypes):
+            raise ValueError("Invalid transaction type.")
+
+        if not isinstance(self.description, str):
+            raise ValueError("Description must be a string.")
+
+        object.__setattr__(
+            self, "description", self.description.strip()
+        )
+
+
+@dataclass
+class Account:
+
+    VALID_ACC_TYPES: ClassVar[tuple[str, ...]] = (
+        "savings",
+        "current",
+        "business"
+    )
+
+    _account_id: str = field(repr=False)
+    _owner: str = field(repr=False)
+    _account_type: str = field(repr=False)
+    _balance: int | float = field(default=0, repr=False)
+    _transactions: list[Transaction] = field(
+        default_factory=list, repr=False
+    )
+    _is_active: bool = field(default=True, repr=False)
+
+    def __post_init__(self) -> None:
+
+        # Account ID validation
+        if (
+            not isinstance(self._account_id, str)
+            or not self._account_id.strip()
+        ):
+            raise ValueError("Account ID must be a non-empty string.")
+
+        self._account_id = self._account_id.strip()
+
+        # Owner validation
+        if (
+            not isinstance(self._owner, str)
+            or not self._owner.strip()
+        ):
+            raise ValueError("Owner must be a non-empty string.")
+
+        self._owner = self._owner.strip()
+
+        # Account type validation
+        if not isinstance(self._account_type, str):
+            raise ValueError("Account type must be a string.")
+
+        self._account_type = self._account_type.strip().lower()
+
+        if self._account_type not in self.VALID_ACC_TYPES:
+            raise ValueError(
+                f"Account type must be one of {self.VALID_ACC_TYPES}."
+            )
+
+        # Balance validation
+        self.balance = self._balance
+
+        # Transaction validation
+        if not isinstance(self._transactions, list):
+            raise ValueError("Transactions must be a list.")
+
+        if not all(
+            isinstance(t, Transaction) for t in self._transactions
+        ):
+            raise ValueError(
+                "Each transaction must be a Transaction instance."
+            )
+
+        # Account status validation
+        if not isinstance(self._is_active, bool):
+            raise ValueError("Account status must be a boolean.")
+
+    # Account ID: read-only
+    @property
+    def account_id(self) -> str:
+        return self._account_id
+
+    @account_id.setter
+    def account_id(self, value):
+        raise AttributeError("Account ID cannot be reassigned.")
+
+    # Owner
+    @property
+    def owner(self) -> str:
+        return self._owner
+
+    # Account type
+    @property
+    def account_type(self) -> str:
+        return self._account_type
+
+    # Balance
+    @property
+    def balance(self) -> int | float:
+        return self._balance
+
+    @balance.setter
+    def balance(self, value: int | float) -> None:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise ValueError(
+                "Balance must be a finite non-negative number."
+            )
+
+        self._balance = value
+
+    # Transactions: expose an immutable view
+    @property
+    def transactions(self) -> tuple[Transaction, ...]:
+        return tuple(self._transactions)
+
+    # Account status
+    @property
+    def is_active(self) -> bool:
+        return self._is_active
+
+    # Available balance
+    @property
+    def available_balance(self) -> int | float:
+        return self.balance
+
+    # Number of transactions
+    @property
+    def transaction_count(self) -> int:
+        return len(self._transactions)
+
+    # Total deposits
+    @property
+    def total_deposits(self) -> int | float:
+        return sum(
+            t.amount
+            for t in self._transactions
+            if t.transaction_type == TransactionTypes.DEPOSIT
+        )
+
+    # Total withdrawals
+    @property
+    def total_withdrawals(self) -> int | float:
+        return sum(
+            t.amount
+            for t in self._transactions
+            if t.transaction_type == TransactionTypes.WITHDRAWAL
+        )
+
+    # Funding status
+    @property
+    def is_funded(self) -> bool:
+        return self.balance > 0
+
+    # Deposit
+    def deposit(
+        self,
+        amount: int | float,
+        desc: str = ""
+    ) -> None:
+
+        if not self._is_active:
+            raise ValueError("Account is inactive.")
+
+        transaction = Transaction(
+            amount,
+            TransactionTypes.DEPOSIT,
+            desc
+        )
+
+        self.balance += amount
+        self._transactions.append(transaction)
+
+    # Withdrawal
+    def withdraw(
+        self,
+        amount: int | float,
+        desc: str = ""
+    ) -> None:
+
+        if not self._is_active:
+            raise ValueError("Account is inactive.")
+
+        transaction = Transaction(
+            amount,
+            TransactionTypes.WITHDRAWAL,
+            desc
+        )
+
+        if amount > self.balance:
+            raise ValueError("Insufficient funds.")
+
+        self.balance -= amount
+        self._transactions.append(transaction)
+
+    # Deactivate account
+    def deactivate(self) -> None:
+        self._is_active = False
+
+    # Activate account
+    def activate(self) -> None:
+        self._is_active = True
+
+
+# Example usage
+account = Account(
+    account_id="ACC001",
+    owner="John Doe",
+    account_type="savings",
+    balance=5000
+)
+
+account.deposit(2000, "Salary")
+account.withdraw(1500, "Shopping")
+
+print(account.balance)             # 5500
+print(account.available_balance)   # 5500
+print(account.transaction_count)   # 2
+print(account.total_deposits)      # 2000
+print(account.total_withdrawals)   # 1500
+print(account.is_funded)           # True
+print(account.transactions)
+```
+
+---
+
+# PART 5 — ADVANCED REASONING
+
+## Challenge 7: Identify the Design Flaw
+
+### 1. Is the setter logically sound?
+
+No. The setter violates the intended responsibility of the `total` property.
+
+### 2. What happens when someone executes `cart.total = 500`?
+
+The setter replaces the existing `self.items` list with a new list containing a single dictionary:
+
+```python
+[{"price": 500}]
+```
+
+Consequently, all previously stored cart items are lost.
+
+### 3. Why might this violate the intended meaning of `total`?
+
+`total` is intended to represent the combined cost of all items in the cart. It should be a derived value calculated from the existing cart contents, not an attribute that directly modifies or replaces those contents.
+
+### 4. Should `total` have a setter?
+
+No. `total` should be a read-only, computed property because its value is derived from the items currently in the cart.
+
+### 5. Corrected Implementation
+
+```python
+from dataclasses import dataclass, field
+import math
+from typing import Self
+
+
+@dataclass
+class Item:
+    _name: str
+    _price: int | float
+    _quantity: int
+
+    def __post_init__(self) -> None:
+        self.name = self._name
+        self.price = self._price
+        self.quantity = self._quantity
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, value: str) -> None:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(
+                "Item name must be a non-empty string."
+            )
+
+        self._name = value.strip()
+
+    @property
+    def price(self) -> int | float:
+        return self._price
+
+    @price.setter
+    def price(self, value: int | float) -> None:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(
+                "Item price must be a finite positive number."
+            )
+
+        self._price = value
+
+    @property
+    def quantity(self) -> int:
+        return self._quantity
+
+    @quantity.setter
+    def quantity(self, value: int) -> None:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or value <= 0
+        ):
+            raise ValueError(
+                "Item quantity must be a positive integer."
+            )
+
+        self._quantity = value
+
+    @property
+    def total(self) -> int | float:
+        return self.price * self.quantity
+
+
+@dataclass
+class Cart:
+    _items: list[Item] = field(
+        default_factory=list,
+        repr=False
+    )
+
+    def __post_init__(self) -> None:
+        if not isinstance(self._items, list):
+            raise TypeError("Items must be a list.")
+
+        for item in self._items:
+            if not isinstance(item, Item):
+                raise TypeError(
+                    "Each cart item must be an Item instance."
+                )
+
+    @property
+    def items(self) -> tuple[Item, ...]:
+        return tuple(self._items)
+
+    @property
+    def total(self) -> int | float:
+        return sum(item.total for item in self.items)
+
+    def add_item(self, item: Item) -> Self:
+        if not isinstance(item, Item):
+            raise TypeError(
+                "Only Item instances can be added to the cart."
+            )
+
+        self._items.append(item)
+        return self
+```
+
+### Suggested Implementation and Design Defence
+
+- **Separate Item Model:** Create an independent `Item` dataclass to represent individual cart items. Implement validation for its attributes and expose relevant properties to control access and subsequent assignments.
+- **Encapsulate the Items Collection:** Use `_items` as the internal backing attribute in the `Cart` dataclass. Expose the collection through an `items` property without a setter. This avoids potential dataclass/property naming conflicts and prevents reassignment through the public property interface.
+
+  > **Note:** This does not enforce complete immutability. It prevents reassignment through `cart.items`, but the internal `_items` attribute remains mutable. Internal methods can therefore update the collection as required.
+
+- **Validate Initial Items:** Use `__post_init__()` to validate the initial items collection, ensuring it is a list and that every element is an instance of the `Item` class.
+- **Use Derived Properties:** Implement a `total` property in the `Item` class to calculate the subtotal of an individual item (`price × quantity`). The `Cart.total` property should then sum the individual item subtotals to calculate the overall cart value.
+- **Control Cart Modifications:** Implement an `add_item()` method to validate incoming objects before adding them to the internal items collection. This ensures that only valid `Item` instances can be added through the public interface.
+
+### Design Principle
+
+> The `total` property should represent the state of the cart, not control or modify it. Cart modifications should happen through dedicated methods, while derived properties should calculate and expose information about the current state.
+
+#### Quick tips to remember
+- Separation of responsibility: Let each class manage its own data and calculations.-
+- Derived properties: Don't store values that can reliably be calculated from existing attributes.
+- Encapsulation: Exposing a tuple protects the collection, not necessarily its contents.
+- Exception selection: Use TypeError for incorrect types and ValueError for invalid values.
+- Method chaining: Returning self allows calls like cart.add_item(item1).add_item(item2).
+
+---
+
+## Challenge 8: The Initialization Trap
+
+*Answers pending.*
 
 ---
 
